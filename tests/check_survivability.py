@@ -4,6 +4,7 @@
 import codecs
 import hashlib
 import json
+import re
 import sys
 import unicodedata
 from pathlib import Path
@@ -16,6 +17,12 @@ MATRIX_PATH = ROOT / "survivability-matrix-c2pa-text.json"
 MAGIC = b"C2PATXT"
 WRAPPER_VERSION = 0
 BYTE_ENCODING_ALGORITHM = 1
+
+# Transforms whose result was captured from a real, out-of-repo system
+# (see each row's "reproduction" field for the software and method) rather
+# than computed in-process. Their captured output is decoded and checked
+# like any other row; only the transform step itself happened elsewhere.
+REPRODUCED_TRANSFORMS = {"wordpress_editor_round_trip", "spip_editor_round_trip"}
 
 
 def _load_matrix():
@@ -79,6 +86,20 @@ def _strip_default_ignorables(text):
     )
 
 
+def _fragment_retaining_wrapper(marked_text, source_text):
+    """Drop leading visible text (as an excerpt/summary would) but keep the
+    complete Appendix A.8 wrapper intact."""
+    cut = max(0, len(source_text) - 6)
+    return marked_text[cut:]
+
+
+def _paraphrase(marked_text):
+    """Replace the whole marked string with unrelated generated text, as a
+    genuine paraphrase or summary would. No wrapper is carried over, by
+    construction: the carrier lives in the exact text it was bound to."""
+    return "This is an unrelated paraphrase of the original passage."
+
+
 def _apply_transform(name, marked_text, source_text):
     transforms = {
         "baseline": lambda: marked_text,
@@ -95,11 +116,28 @@ def _apply_transform(name, marked_text, source_text):
         ),
         "default_ignorable_stripping": lambda: _strip_default_ignorables(marked_text),
         "fragment_extraction_wrapper_omitted": lambda: source_text,
+        "fragment_extraction_wrapper_retained": lambda: _fragment_retaining_wrapper(
+            marked_text, source_text
+        ),
+        "whitespace_collapse": lambda: re.sub(r"[ \t]+", " ", marked_text),
+        "paraphrase_or_summary": lambda: _paraphrase(marked_text),
     }
     try:
         return transforms[name]()
     except KeyError as error:
         raise ValueError(f"no executable transform registered for {name}") from error
+
+
+def _decode_reproduction(row):
+    """Decode a row's out-of-process capture (see its "reproduction" field)."""
+    reproduction = row.get("reproduction") or {}
+    escaped = reproduction.get("captured_rendered_text_unicode_escape")
+    if not escaped:
+        raise ValueError(
+            f"{row['transform']} is marked as reproduced but carries no "
+            "captured_rendered_text_unicode_escape"
+        )
+    return _decode_fixture(escaped)
 
 
 def run_checks():
@@ -147,7 +185,11 @@ def run_checks():
 
         executed += 1
         try:
-            transformed = _apply_transform(name, marked_text, fixture["source_text"])
+            transformed = (
+                _decode_reproduction(row)
+                if name in REPRODUCED_TRANSFORMS
+                else _apply_transform(name, marked_text, fixture["source_text"])
+            )
             recovered = _extract_manifest(transformed)
             if recovered is not None and recovered != expected_manifest:
                 actual = "manifest_mismatch"

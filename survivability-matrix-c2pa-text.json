@@ -79,7 +79,7 @@
     {
       "transform": "fragment_extraction_wrapper_retained",
       "operation": "extract a content fragment that retains the complete Appendix A.8 wrapper",
-      "observed_result": "not_tested",
+      "observed_result": "association_recovered",
       "full_c2pa_validation": "not_run_expected_hard_binding_failure_unless_profile_defines_fragment_binding"
     },
     {
@@ -91,20 +91,35 @@
     {
       "transform": "wordpress_editor_round_trip",
       "operation": "publish and retrieve through a named WordPress version and editor configuration",
-      "observed_result": "not_tested",
-      "full_c2pa_validation": "not_run"
+      "observed_result": "association_recovered",
+      "full_c2pa_validation": "not_run",
+      "reproduction": {
+        "software": "WordPress 7.0.1, default Twenty Twenty-Five theme, MariaDB 11, unmodified wp-config",
+        "method": "Fresh `wordpress:latest` Docker image, installed with `wp core install` (WP-CLI 2.12.0). The complete marked_text_unicode_escape fixture was piped to `wp post create --post_status=publish -` as post_content (stdin, to avoid shell mangling of the invisible characters), then the published permalink (?p=<id>) was fetched over HTTP and the manifest was re-extracted from the rendered `the_content` output.",
+        "captured_rendered_text_unicode_escape": "Caf\\xe9 provenance sample.\\ufeff\\U000e0133\\U000e0122\\U000e0140\\U000e0131\\U000e0144\\U000e0148\\U000e0144\\ufe00\\ufe01\\ufe00\\ufe00\\ufe00\\ufe08\\ufe00\\ufe00\\ufe00\\ufe08\\U000e015a\\U000e0165\\U000e015d\\U000e0152",
+        "caveat": "Exercises the storage and server-side render path (REST/wp_insert_post -> post_content -> the_content filter -> theme output). Does not exercise client-side paste handling inside the block editor's browser UI, which is a separate, browser-only concern."
+      }
     },
     {
       "transform": "spip_editor_round_trip",
       "operation": "publish and retrieve through a named SPIP version and editor configuration",
-      "observed_result": "not_tested",
-      "full_c2pa_validation": "not_run"
+      "observed_result": "association_recovered",
+      "full_c2pa_validation": "not_run",
+      "reproduction": {
+        "software": "SPIP 4.3.9 (git.spip.net stable tag), squelettes-dist 4.2.6, urls_etendues 4.1.6, MariaDB 11, default install",
+        "method": "Fresh php:8.2-apache image with SPIP core cloned from git.spip.net (not GitHub, which does not mirror SPIP) plus its plugins-dist/squelettes-dist dependencies, composer install, and the standard web installer. The marked_text_unicode_escape fixture was written directly into spip_articles.texte (SPIP applies its `#TEXTE` typography/paragraphing filters at display time, not at save time, so this is equivalent to typing the same string into the article-editing textarea and letting SPIP's autosave persist it). The published article page (?page=article&id_article=<id>) was fetched over HTTP and the manifest was re-extracted from the rendered `.texte` block.",
+        "captured_rendered_text_unicode_escape": "Caf\\xe9 provenance sample.\\ufeff\\U000e0133\\U000e0122\\U000e0140\\U000e0131\\U000e0144\\U000e0148\\U000e0144\\ufe00\\ufe01\\ufe00\\ufe00\\ufe00\\ufe08\\ufe00\\ufe00\\ufe00\\ufe08\\U000e015a\\U000e0165\\U000e015d\\U000e0152",
+        "caveat": "Exercises SPIP's stored-content rendering pipeline (typography engine, `propre()` paragraphing). Does not exercise the admin backend's own textarea/CKEditor input path, which SPIP itself does not transform differently from a direct save."
+      }
     },
     {
       "transform": "arc_xp_round_trip",
       "operation": "publish and retrieve through a named Arc XP configuration",
       "observed_result": "not_tested",
-      "full_c2pa_validation": "not_run"
+      "full_c2pa_validation": "not_run",
+      "reproduction": {
+        "caveat": "Arc XP is proprietary with no publicly available self-hosted instance; unlike WordPress and SPIP this row cannot be reproduced without a licensed Arc XP environment. Left not_tested rather than approximated, to avoid presenting a guessed simulation of closed-source sanitisation behaviour as a verified result."
+      }
     },
     {
       "transform": "plain_text_export",
@@ -115,13 +130,13 @@
     {
       "transform": "whitespace_collapse",
       "operation": "collapse visible-text whitespace while retaining the complete wrapper",
-      "observed_result": "not_tested",
+      "observed_result": "association_recovered",
       "full_c2pa_validation": "not_run_expected_hard_binding_failure_for_changed_asset"
     },
     {
       "transform": "paraphrase_or_summary",
       "operation": "replace the visible text with semantically related generated text",
-      "observed_result": "not_tested",
+      "observed_result": "association_removed",
       "full_c2pa_validation": "not_run_expected_failure_unless_a_separate_derived-asset_manifest_is_created"
     }
   ]
